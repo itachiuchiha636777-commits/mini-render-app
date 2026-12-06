@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mini-Render Server</title>
+  <link rel="stylesheet" href="style.css" />
+ </head>
+ <body>
+  <header class="topbar">
+   <div class="brand">
+    <span class="dot" id="serverDot"></span>
+    <span>MINI-RENDER</span>
+   </div>
+   <div class="ip-badge" id="topIp">127.0.0.1:8080</div>
+  </header>
+
+  <main class="content">
+   <!-- TAB 1: SERVER -->
+   <section id="tab-server" class="tab active">
+    <div class="card hero-card">
+     <div class="row-between">
+      <div>
+       <div class="label">MASTER ENGINE</div>
+       <div class="big-status" id="serverStateText">OFFLINE</div>
+      </div>
+      <button id="btnMasterToggle" class="btn btn-green" onclick="toggleServer()">START</button>
+     </div>
+     <div class="port-row">
+      <label for="serverPort">HTTP Port:</label>
+      <input id="serverPort" type="number" value="8080" />
+      <button class="btn btn-outline" onclick="openMainServer()">Open</button>
+     </div>
+    </div>
+
+    <div class="grid-2">
+     <div class="card stat-card">
+      <div class="label">FREE RAM</div>
+      <div class="stat-val" id="statRam">-- MB</div>
+      <div class="sub" id="statRamTotal">of -- MB</div>
+     </div>
+     <div class="card stat-card">
+      <div class="label">STORAGE FREE</div>
+      <div class="stat-val" id="statStorage">-- GB</div>
+      <div class="sub" id="statStorageTotal">of -- GB</div>
+     </div>
+     <div class="card stat-card">
+      <div class="label">CPU CORES</div>
+      <div class="stat-val" id="statCores">--</div>
+      <div class="sub">ARM64 Engine</div>
+     </div>
+     <div class="card stat-card">
+      <div class="label">UPTIME</div>
+      <div class="stat-val" id="statUptime">0m</div>
+      <div class="sub">Device Active</div>
+     </div>
+    </div>
+
+    <!-- <div class="card">
+        <div class="row-between">
+          <div>
+            <div class="label">LINUX + NODE.JS RUNTIME</div>
+            <div class="sub" id="runtimeText">Checking runtime...</div>
+          </div>
+          <button class="btn btn-blue" id="btnSetupRuntime" onclick="setupRuntime()">Setup</button>
+        </div>
+      </div>
+    </section>-->
+    <div class="card">
+     <div class="row-between">
+      <div>
+       <div class="label">LINUX + NODE.JS RUNTIME</div>
+       <div class="sub" id="runtimeText">Checking runtime...</div>
+      </div>
+      <button class="btn btn-blue" id="btnSetupRuntime" onclick="setupRuntime()">Setup</button>
+     </div>
+    </div>
+
+    <div class="card">
+     <div class="label">CLOUDFLARE PUBLIC TUNNEL (GLOBAL HTTPS)</div>
+     <div class="mono link-text" id="publicUrlText">Not live yet</div>
+     <div class="port-row">
+      <label for="tunnelPort">Port:</label>
+      <input id="tunnelPort" type="number" value="8080" />
+      <button class="btn btn-green" onclick="startPublicTunnel()">Make Public</button>
+      <button class="btn btn-red" onclick="stopPublicTunnel()">Stop</button>
+     </div>
+     <button class="btn btn-outline full-btn mt-12" onclick="openPublicUrl()">Open Public Link</button>
+    </div>
+   </section>
+   <!-- TAB 2: DEPLOY -->
+   <section id="tab-deploy" class="tab">
+    <div class="card">
+     <div class="section-title">Deploy GitHub App (1-Tap)</div>
+     <p class="sub">Koi Linux command nahi — link daalo aur Deploy dabao.</p>
+
+     <label class="field-label">App Name</label>
+     <input id="inpAppName" class="input" type="text" placeholder="my-node-api" />
+
+     <label class="field-label">GitHub Repo URL</label>
+     <input id="inpRepoUrl" class="input" type="url" placeholder="https://github.com/user/repo.git" />
+
+     <!--<label class="field-label">Start Command</label>
+     <input id="inpStartCmd" class="input" type="text" value="npm start" placeholder="node index.js" />
+
+     <div class="info-pill">Auto-Port: 4001, 4002, 4003... (Auto-assigned)</div>-->
+     <label class="field-label">Start Command</label>
+     <input id="inpStartCmd" class="input" type="text" value="npm start" placeholder="node index.js" />
+
+     <label class="field-label">DocumentDB / MongoDB Link (Optional - Phone me hi save hoga)</label>
+     <input id="inpDbUri" class="input" type="text" placeholder="mongodb://... (Khali chhod sakte ho)" />
+
+     <div class="info-pill">Auto-Port: 4001, 4002, 4003... (Auto-assigned)</div>
+     <button class="btn btn-green full-btn" onclick="deployNewApp()">DEPLOY NOW</button>
+    </div>
+   </section>
+
+   <!-- TAB 3: APPS -->
+   <section id="tab-apps" class="tab">
+    <div class="row-between mb-10">
+     <div class="section-title">Deployed Apps</div>
+     <button class="btn btn-outline" onclick="refreshApps()">Refresh</button>
+    </div>
+    <div id="appsList" class="apps-list">
+     <div class="card empty-box">Abhi koi app deploy nahi hai.</div>
+    </div>
+   </section>
+
+   <!-- TAB 4: FILES / SITES -->
+   <section id="tab-files" class="tab">
+    <div class="card">
+     <div class="section-title">Instant Folder & HTML Hosting</div>
+     <p class="sub">Phone ka koi bhi folder chuno — turant local HTTP link par live ho jayega.</p>
+     <div class="folder-box">
+      <div class="label">PUBLISHED FOLDER</div>
+      <div class="mono" id="folderName">Default (/files/sites)</div>
+      <div class="mono link-text" id="folderUrl">http://127.0.0.1:8080/</div>
+     </div>
+     <div class="row-gap">
+      <button class="btn btn-blue flex-1" onclick="pickFolder()">Choose Folder</button>
+      <button class="btn btn-green flex-1" onclick="openSharedFolder()">Open Live</button>
+     </div>
+    </div>
+   </section>
+
+   <!-- TAB 5: LOGS & SETTINGS -->
+   <section id="tab-logs" class="tab">
+    <div class="row-between mb-10">
+     <div class="section-title">Live Terminal Logs</div>
+     <button class="btn btn-outline" onclick="clearLogs()">Clear</button>
+    </div>
+    <pre id="logConsole" class="console">[READY] Mini-Render Dashboard loaded...</pre>
+
+    <div class="card mt-12">
+     <div class="row-between">
+      <div>
+       <div class="label">BACKGROUND STABILITY</div>
+       <div class="sub">Screen off hone par server band na ho</div>
+      </div>
+      <button class="btn btn-outline" onclick="allowBattery()">Allow</button>
+     </div>
+    </div>
+   </section>
+  </main>
+
+  <nav class="bottom-nav">
+   <button class="nav-btn active" onclick="switchTab('server', this)">Server</button>
+   <button class="nav-btn" onclick="switchTab('deploy', this)">Deploy</button>
+   <button class="nav-btn" onclick="switchTab('apps', this)">Apps</button>
+   <button class="nav-btn" onclick="switchTab('files', this)">Files</button>
+   <button class="nav-btn" onclick="switchTab('logs', this)">Logs</button>
+  </nav>
+
+  <script src="app.js"></script>
+ </body>
+</html>

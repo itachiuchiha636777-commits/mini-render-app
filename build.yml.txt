@@ -1,0 +1,67 @@
+name: Build Mini-Render APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Download PRoot and Cloudflared ARM64
+        run: |
+          sudo apt-get update && sudo apt-get install -y patchelf
+          mkdir -p app/src/main/jniLibs/arm64-v8a /tmp/termux_debs
+
+          curl -fL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64 -o app/src/main/jniLibs/arm64-v8a/libcloudflared.so
+
+          REPO="https://packages.termux.dev/apt/termux-main"
+          (curl -fsSL "$REPO/dists/stable/main/binary-aarch64/Packages.gz" | gunzip > /tmp/termux_debs/Packages) || curl -fL "$REPO/dists/stable/main/binary-aarch64/Packages" -o /tmp/termux_debs/Packages
+
+          PROOT_DEB=$(awk '/^Package: proot$/{f=1} f && /^Filename:/{print $2; exit}' /tmp/termux_debs/Packages)
+          TALLOC_DEB=$(awk '/^Package: libtalloc$/{f=1} f && /^Filename:/{print $2; exit}' /tmp/termux_debs/Packages)
+
+          curl -fL "$REPO/$PROOT_DEB" -o /tmp/termux_debs/proot.deb
+          curl -fL "$REPO/$TALLOC_DEB" -o /tmp/termux_debs/libtalloc.deb
+
+          dpkg-deb -x /tmp/termux_debs/proot.deb /tmp/termux_debs/out
+          dpkg-deb -x /tmp/termux_debs/libtalloc.deb /tmp/termux_debs/out
+
+          cp -L /tmp/termux_debs/out/data/data/com.termux/files/usr/bin/proot app/src/main/jniLibs/arm64-v8a/libproot.so
+          TALLOC_FILE=$(find /tmp/termux_debs/out -name "libtalloc.so*" -type f | head -n 1)
+          cp -L "$TALLOC_FILE" app/src/main/jniLibs/arm64-v8a/libtalloc.so
+
+          LOADER_FILE=$(find /tmp/termux_debs/out -name "loader" -type f | head -n 1)
+          if [ -n "$LOADER_FILE" ]; then
+            cp -L "$LOADER_FILE" app/src/main/jniLibs/arm64-v8a/libproot_loader.so
+          fi
+
+          patchelf --set-soname libtalloc.so app/src/main/jniLibs/arm64-v8a/libtalloc.so
+          patchelf --replace-needed libtalloc.so.2 libtalloc.so app/src/main/jniLibs/arm64-v8a/libproot.so
+          patchelf --set-rpath '$ORIGIN' app/src/main/jniLibs/arm64-v8a/libproot.so
+          patchelf --set-rpath '$ORIGIN' app/src/main/jniLibs/arm64-v8a/libtalloc.so
+          chmod +x app/src/main/jniLibs/arm64-v8a/*.so
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniRender-Debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
